@@ -41,6 +41,13 @@ by a language server on the daemon host, with a live preview beside it where the
 | Markdown              | `md`, `markdown`                                              | [marksman](https://github.com/artempyanykh/marksman)                                                                       | GitHub release          |
 | JSON, CSS, HTML       | `json`, `jsonc`; `css`, `scss`, `less`; `html`, `htm`         | [vscode-langservers-extracted](https://github.com/hrsh7th/vscode-langservers-extracted)                                    | npm                     |
 
+The **Plain text** panel handles `txt`, `log`, `csv`, `ini`, `conf`, and `env`, plus the
+exact filenames `.env`, `README`, `LICENSE`, `COPYING`, `NOTICE`, `CHANGELOG`,
+`AUTHORS`, `Makefile`, and `Dockerfile`. It uses the same CodeMirror editor, with soft wrapping,
+line numbers, search and replace, and undo/redo. Plain text files do not start a language server.
+You can choose the panel from **Files** or **Open with…**. Paseo's selectors match extensions
+and exact basenames, so other extensionless files retain their existing panel.
+
 See [OVERVIEW.md](OVERVIEW.md) for what it does from a user's point of view.
 
 Requires Paseo 0.16.0 or later on both the app and the daemon (for plugin subscriptions and raw

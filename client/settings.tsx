@@ -14,7 +14,7 @@ import {
 } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { Text } from "react-native";
-import { LANGUAGES, type LanguageProfile } from "../shared/languages";
+import { LANGUAGES, type LanguageServerProfile } from "../shared/languages";
 import { COMPONENTS, type ComponentId } from "../shared/components";
 import { AUTO_SAVE_MAX_MS, AUTO_SAVE_MIN_MS, removeComponent, serverSettings } from "../shared/rpc";
 import { componentDescription, componentDetails, useComponent } from "./component-install";
@@ -90,7 +90,7 @@ function ServerSection({
   settings,
   theme,
 }: {
-  language: LanguageProfile;
+  language: LanguageServerProfile;
   settings: ReadySettings;
   theme: PluginSurfaceProps["theme"];
 }) {

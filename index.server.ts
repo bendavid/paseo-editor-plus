@@ -19,7 +19,7 @@ import { PdfjsAssets } from "./server/pdfjs-assets";
 import { EditorSession } from "./server/session";
 import { personalWordsFile, Spelling } from "./server/spelling";
 import { watchFile } from "./server/watch";
-import { type LanguageProfile, languageById } from "./shared/languages";
+import { type LanguageServerProfile, languageById } from "./shared/languages";
 import {
   addSpellingWord,
   checkSpelling,
@@ -130,7 +130,7 @@ export default function contribute(server: PluginServerContext) {
     personalWordsFile(dataRoot()),
   );
 
-  async function locate(language: LanguageProfile) {
+  async function locate(language: LanguageServerProfile) {
     const state = await settings.read();
     const configured =
       state.status === "ready" ? (state.values.servers[language.id]?.path ?? "") : "";

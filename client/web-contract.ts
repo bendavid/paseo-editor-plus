@@ -230,6 +230,7 @@ export interface WebModules {
   mountDocumentPreview(parent: unknown, options: DocumentPreviewOptions): DocumentPreviewView;
   mountPdfPreview(parent: unknown, options: PdfPreviewOptions): PdfPreviewView;
   createEditor(options: CodeEditorOptions): CodeEditor;
+  isUtf8Text(bytes: Uint8Array): boolean;
   createLanguageClient(options: LanguageClientOptions): LanguageClient;
   mountPreview(
     parent: unknown,

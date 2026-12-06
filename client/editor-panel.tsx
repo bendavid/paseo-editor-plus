@@ -45,7 +45,12 @@ import {
   synctexInverse,
 } from "../shared/rpc";
 import { COMPONENTS, type ComponentId } from "../shared/components";
-import { type LanguageProfile, languageIdFor, serverOptions } from "../shared/languages";
+import {
+  type LanguageProfile,
+  type LanguageServerProfile,
+  languageIdFor,
+  serverOptions,
+} from "../shared/languages";
 import { agentMessage, displayPath } from "./agent-message";
 import { AgentPicker, useWorkspaceAgents } from "./agent-picker";
 import { messageOf, SessionConnection } from "./connection";
@@ -112,7 +117,7 @@ function viewMode(saved: Saved): ViewMode {
   return saved.view ?? (saved.preview === false ? "editor" : "split");
 }
 
-type FileState = "loading" | "ready" | "conflict" | "deleted";
+type FileState = "loading" | "ready" | "conflict" | "deleted" | "binary";
 type ServerState =
   | { status: "starting" }
   | { status: "ready"; version: string | null }
@@ -140,7 +145,7 @@ export function EditorPanel(props: EditorPanelProps) {
   const { file, tab, theme, workspaceId, layout, params, revision, openSettings, language, host } =
     props;
   const provider = useMemo(() => previewProvider(language.preview), [language.preview]);
-  const serverName = language.server.name;
+  const serverName = language.server?.name;
   const { setModified } = tab;
   const web = useMemo(() => (require("./web") as { webModules: WebModules }).webModules, []);
   const toast = useToast();
@@ -283,6 +288,15 @@ export function EditorPanel(props: EditorPanelProps) {
       let disk: string;
       try {
         disk = await file.readText();
+        if (
+          !language.server &&
+          (/[\x00-\x08\x0e-\x1a\x1c-\x1f]/.test(disk) ||
+            (disk.includes("\uFFFD") && !web.isUtf8Text(await file.readBytes())))
+        ) {
+          setFileState("binary");
+          setFileError("This file is binary or is not UTF-8 text.");
+          return;
+        }
       } catch (cause) {
         setFileError(messageOf(cause));
         return;
@@ -303,7 +317,7 @@ export function EditorPanel(props: EditorPanelProps) {
       setFileError(null);
       setFileState("ready");
     },
-    [file, scheduleSave, setModified, storeDraft],
+    [file, language.server, scheduleSave, setModified, storeDraft, web],
   );
 
   const save = useCallback(
@@ -461,7 +475,7 @@ export function EditorPanel(props: EditorPanelProps) {
   // --- The editor, mounted once the text is known.
 
   useLayoutEffect(() => {
-    if (fileState === "loading" || editor.current) return;
+    if (fileState === "loading" || fileState === "binary" || editor.current) return;
     editor.current = web.createEditor({
       parent: editorHost.current,
       language: language.id,
@@ -532,7 +546,7 @@ export function EditorPanel(props: EditorPanelProps) {
   // --- The session: the language server on the daemon host, connected to the editor.
 
   useEffect(() => {
-    if (!editorReady) return;
+    if (!editorReady || !language.server) return;
     let disposed = false;
     setServer({ status: "starting" });
     void (async () => {
@@ -800,7 +814,8 @@ export function EditorPanel(props: EditorPanelProps) {
       ? ("column-reverse" as const)
       : ("column" as const);
   let status: string;
-  if (server.status === "starting") status = `Starting ${serverName}…`;
+  if (!serverName) status = language.title;
+  else if (server.status === "starting") status = `Starting ${serverName}…`;
   else if (server.status === "ready")
     status = server.version ? `${serverName} ${server.version}` : serverName;
   else status = server.status === "missing" ? `${serverName} not found` : `${serverName} stopped`;
@@ -819,14 +834,16 @@ export function EditorPanel(props: EditorPanelProps) {
             onPress={() => editor.current?.toggleProblems()}
           />
           <View style={styles.group}>
-            <IconButton
-              theme={theme}
-              icon="WandSparkles"
-              label="Format document"
-              tooltip="Format document (Shift+Alt+F)"
-              disabled={!ready}
-              onPress={format}
-            />
+            {language.server ? (
+              <IconButton
+                theme={theme}
+                icon="WandSparkles"
+                label="Format document"
+                tooltip="Format document (Shift+Alt+F)"
+                disabled={!ready}
+                onPress={format}
+              />
+            ) : null}
             <IconButton
               theme={theme}
               icon="SpellCheck"
@@ -842,7 +859,7 @@ export function EditorPanel(props: EditorPanelProps) {
               icon="MessageSquareShare"
               label="Send to agent"
               tooltip="Send the selection, or the cursor's line, with its problems to an agent"
-              disabled={fileState === "loading"}
+              disabled={!editorReady || fileState === "binary"}
               onPress={sendToAgent}
             />
             {language.compile ? (
@@ -921,7 +938,7 @@ export function EditorPanel(props: EditorPanelProps) {
         <Banner theme={theme} text="The file was deleted. Edits are kept here." />
       ) : null}
       {fileError ? <Banner theme={theme} danger text={fileError} /> : null}
-      {server.status === "missing" ? (
+      {language.server && server.status === "missing" ? (
         <MissingServer
           language={language}
           theme={theme}
@@ -956,7 +973,7 @@ export function EditorPanel(props: EditorPanelProps) {
           style={[
             styles.pane,
             { flexGrow: split ? 1 - ratio : 1 },
-            showEditor ? null : styles.hidden,
+            showEditor && fileState !== "binary" ? null : styles.hidden,
           ]}
         >
           {split ? (
@@ -1024,7 +1041,7 @@ function MissingServer({
   onSettings,
   onRetry,
 }: {
-  language: LanguageProfile;
+  language: LanguageServerProfile;
   theme: PluginTheme;
   message: string;
   onInstalled(): void;
