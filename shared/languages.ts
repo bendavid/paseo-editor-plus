@@ -29,32 +29,36 @@ export interface CompileSupport {
 
 /** Server settings with building on save switched as the user chose. */
 export function serverOptions(
-  language: LanguageProfile,
+  language: LanguageServerProfile,
   compileOnSave: boolean,
 ): Record<string, unknown> {
   return { ...language.server.options, ...(language.compile?.onSave(compileOnSave) ?? {}) };
 }
 
-export interface LanguageProfile {
+interface FileLanguage {
   /** Stable: names the file panel, the tab state, and the settings entry. */
   id: string;
   title: string;
   /** File extensions, lowercase without the dot, and the LSP language identifier of each. */
   extensions: Readonly<Record<string, string>>;
+  /** Case-sensitive basenames, including dotfiles without a host-reported extension. */
+  filenames?: readonly string[];
   /** A Lucide icon name. */
   icon: string;
-  server: LanguageServer;
   preview: PreviewKind | null;
   /** Building a PDF, for languages that make one: on every save, or on demand. */
   compile: CompileSupport | null;
-  /**
-   * Semantic token types the editor leaves to its own highlighting: the server's version of them
-   * arrives a round trip late and lingers while typing.
-   */
-  plainTokenTypes: readonly string[];
   /** Whether a file's spelling is checked until its toolbar says otherwise: on for prose. */
   spellcheck: boolean;
 }
+
+export interface LanguageServerProfile extends FileLanguage {
+  server: LanguageServer;
+  /** Semantic token types left to the local grammar to avoid stale highlighting while typing. */
+  plainTokenTypes: readonly string[];
+}
+
+export type LanguageProfile = LanguageServerProfile | (FileLanguage & { server: null });
 
 /** Comments are the grammar's: a server's comment tokens linger over text being uncommented. */
 const CODE_PLAIN = ["comment"] as const;
@@ -64,7 +68,7 @@ const VSCODE_SERVERS = {
   homepage: "https://github.com/hrsh7th/vscode-langservers-extracted",
 };
 
-export const LANGUAGES: readonly LanguageProfile[] = [
+export const LANGUAGES: readonly LanguageServerProfile[] = [
   {
     id: "typst",
     title: "Typst",
@@ -315,7 +319,34 @@ export const LANGUAGES: readonly LanguageProfile[] = [
   },
 ];
 
-export function languageById(id: string): LanguageProfile | null {
+export const FILE_LANGUAGES: readonly LanguageProfile[] = [
+  ...LANGUAGES,
+  {
+    id: "text",
+    title: "Plain text",
+    icon: "FileText",
+    extensions: Object.fromEntries(
+      ["txt", "log", "csv", "ini", "conf", "env"].map((ext) => [ext, "plaintext"]),
+    ),
+    filenames: [
+      ".env",
+      "README",
+      "LICENSE",
+      "COPYING",
+      "NOTICE",
+      "CHANGELOG",
+      "AUTHORS",
+      "Makefile",
+      "Dockerfile",
+    ],
+    server: null,
+    preview: null,
+    compile: null,
+    spellcheck: false,
+  },
+];
+
+export function languageById(id: string): LanguageServerProfile | null {
   return LANGUAGES.find((language) => language.id === id) ?? null;
 }
 

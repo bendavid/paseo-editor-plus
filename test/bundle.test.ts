@@ -1,7 +1,7 @@
 import { build } from "esbuild";
 import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
-import { LANGUAGES } from "../shared/languages";
+import { FILE_LANGUAGES } from "../shared/languages";
 
 // Mirrors the client options in Paseo's plugin compiler (packages/server/src/server/plugins/compiler.ts).
 const HOST_MODULES = [
@@ -59,8 +59,13 @@ describe("client bundle", () => {
         registered.push(`settings:${screen.id}`),
         () => {}
       ),
-      addFilePanel: (panel: { id: string; files: { extensions: string[] } }) => (
-        registered.push(`panel:${panel.id}:${panel.files.extensions.join(",")}`),
+      addFilePanel: (panel: {
+        id: string;
+        files: { extensions: string[]; filenames?: string[] };
+      }) => (
+        registered.push(
+          `panel:${panel.id}:${[...panel.files.extensions, ...(panel.files.filenames ?? [])].join(",")}`,
+        ),
         () => {}
       ),
     };
@@ -75,8 +80,9 @@ describe("client bundle", () => {
     const registered = await registrations("web");
     expect(registered).toEqual([
       ...SETTINGS_TABS,
-      ...LANGUAGES.map(
-        (language) => `panel:${language.id}:${Object.keys(language.extensions).join(",")}`,
+      ...FILE_LANGUAGES.map(
+        (language) =>
+          `panel:${language.id}:${[...Object.keys(language.extensions), ...(language.filenames ?? [])].join(",")}`,
       ),
     ]);
     expect(registered).toContain("panel:typst:typ");

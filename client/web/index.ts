@@ -9,6 +9,14 @@ import { dockSplit, resizeSplit } from "./split";
 export const webModules: WebModules = {
   createEditor,
   createLanguageClient,
+  isUtf8Text(bytes) {
+    try {
+      new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      return true;
+    } catch {
+      return false;
+    }
+  },
   mountPreview,
   mountDocumentPreview,
   mountPdfPreview,
